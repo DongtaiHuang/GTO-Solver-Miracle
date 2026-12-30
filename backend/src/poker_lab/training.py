@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, Field, StrictBool
 
 from poker_lab import multistreet
 from poker_lab.strategy_catalog import SolutionCatalog
-from poker_lab.strategy_models import Identifier, StrictModel
+from poker_lab.strategy_models import BettingEvent, Identifier, StrictModel
 
 EPS = 1e-8
 
@@ -23,12 +23,14 @@ class Exercise(StrictModel):
 
 class Prompt(Exercise):
     position: str
+    opponent_position: str
     street: str
     board: list[str]
     pot: int
     blind: int
+    effective_stack: int
     actions: list[str]
-    history: list[str]
+    history: list[BettingEvent]
     assumptions: list[str]
     solver: str
     accuracy: str
@@ -49,12 +51,14 @@ def exercises(catalog: SolutionCatalog) -> list[Prompt]:
                         version=version,
                         combo="".join(row.cards),
                         position=s.hero_position,
+                        opponent_position=s.opponent_position,
                         street=s.street,
                         board=s.board,
                         pot=s.pot,
                         blind=s.big_blind,
+                        effective_stack=s.effective_stack,
                         actions=[a.key for a in s.legal_actions],
-                        history=[f"{a.street} {a.position} {a.key}" for a in s.history],
+                        history=s.history,
                         solver=f"{doc.solver_identifier} {doc.solver_version}",
                         assumptions=s.abstraction.assumptions,
                         accuracy=doc.validation.methodology,

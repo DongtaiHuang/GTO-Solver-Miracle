@@ -7,11 +7,18 @@ test("mobile practice records and reopens verified attempts", async ({
   await page.getByLabel("Benchmark").selectOption("tag");
   await page
     .getByLabel("Exercise", { exact: true })
-    .selectOption({ label: "ts-root-v1 · BB · KhQh" });
+    .selectOption({
+      label:
+        "Turn · BB vs BTN · K♥Q♥ · K♦ 7♥ 2♠ 10♣ · You act first · pot 550 · can bet 275",
+    });
+  await expect(page.getByText("Your hand")).toBeVisible();
+  await expect(page.getByText("BTN raises to 250")).toBeVisible();
   await page
-    .getByRole("button", { name: "bet@275", exact: true })
+    .getByRole("button", { name: "Bet 275 (50% pot)", exact: true })
     .press("Enter");
-  await expect(page.getByText(/120.574177 chips/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "EV loss: 1.21 BB" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Inspect in Study" }),
   ).toBeVisible();
@@ -22,9 +29,9 @@ test("mobile practice records and reopens verified attempts", async ({
   await expect(study.getByLabel("Inspect combination")).toHaveValue("KhQh");
   await study.close();
   await page.getByRole("button", { name: "Retry exercise" }).click();
-  await page.getByRole("button", { name: "check", exact: true }).click();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Best or numerically equivalent" }),
+    page.getByRole("heading", { name: "Best action" }),
   ).toBeVisible();
   await page.reload();
   await page

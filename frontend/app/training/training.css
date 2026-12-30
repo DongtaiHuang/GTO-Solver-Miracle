@@ -41,3 +41,107 @@
 .training-center details {
   overflow-wrap: anywhere;
 }
+.training-empty {
+  color: #91a4ad;
+  margin: 0;
+}
+.training-controls select {
+  padding: 8px 10px;
+  border: 1px solid #334853;
+  border-radius: 6px;
+  background: #0d171d;
+  color: #e2ebef;
+  font: inherit;
+  font-size: 13px;
+}
+.training-controls select:focus {
+  outline: 1px solid #97b78c;
+  border-color: #97b78c;
+}
+.training-spot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+.training-spot small {
+  display: block;
+  color: #91a4ad;
+  margin-bottom: 0.4rem;
+}
+.training-cards {
+  display: flex;
+  gap: 6px;
+}
+.training-cards .card:nth-child(3) {
+  margin-right: 8px;
+}
+.training-situation {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.25rem;
+}
+.study-card p.training-meta {
+  margin: 0;
+  font-size: 13px;
+}
+.training-history {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  font-size: 13px;
+  color: #c3d0d6;
+  line-height: 1.7;
+}
+.training-history b {
+  color: #e2ebef;
+  font-weight: 600;
+}
+.training-actions {
+  margin: 0.5rem 0;
+}
+.training-actions button {
+  min-width: 6rem;
+  font-size: 15px;
+}
+.training-feedback {
+  border-top: 1px solid #2a3942;
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+}
+.study-card .training-feedback p {
+  font-size: 13px;
+}
+.training-ev {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 0.5rem 0;
+}
+.training-ev th,
+.training-ev td {
+  text-align: left;
+  padding: 0.35rem 1rem 0.35rem 0;
+  border-bottom: 1px solid #22313a;
+}
+.training-ev th {
+  color: #91a4ad;
+  font-weight: 500;
+}
+.training-ev tr.chosen td {
+  color: #f0b27a;
+  font-weight: 600;
+}
+.training-ev td + td {
+  white-space: nowrap;
+}
+.training-ev meter {
+  width: 5rem;
+  vertical-align: middle;
+}
+@media (max-width: 520px) {
+  .training-ev meter {
+    width: 3rem;
+  }
+}

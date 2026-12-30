@@ -26,7 +26,8 @@ test("import a complete history, step through it, inspect exact decisions and ro
  await expect(study.getByRole("status",{name:"Strategy coverage status"})).toContainText("Exact solver match");
  await study.getByLabel("Inspect combination").selectOption("AcAd");
  await study.getByRole("link",{name:"Practice this combination"}).click();
- await expect(study.getByRole("heading",{name:/BTN · AcAd/})).toBeVisible();
+ await expect(study.getByRole("heading",{name:/River · You're on the BTN vs BB · BB checked to you/})).toBeVisible();
+ await expect(study.locator(".training-spot").getByLabel("Ac",{exact:true})).toBeVisible();
  await study.close();
  await page.getByLabel("Opponent model",{exact:true}).selectOption("lp");
  await expect(page.getByLabel("KhQh call@550 (%)")).toHaveValue("90");

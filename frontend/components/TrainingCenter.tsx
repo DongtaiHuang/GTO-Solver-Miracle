@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Card } from "./Card";
 import { requestJson } from "../lib/api";
 import {
   archiveKey,
@@ -8,6 +9,13 @@ import {
   spot,
   selectIndex,
   policyKey,
+  actionLabel,
+  capitalize,
+  cardText,
+  exerciseLabel,
+  facing,
+  formatBB,
+  historyByStreet,
   type Prompt,
   type Archive,
   type Attempt,
@@ -107,6 +115,16 @@ export function TrainingCenter() {
     });
   }, []);
   const p = prompts.find((x) => spot(x) === selected);
+  const labelCounts = new Map<string, number>();
+  for (const x of prompts)
+    labelCounts.set(exerciseLabel(x), (labelCounts.get(exerciseLabel(x)) ?? 0) + 1);
+  // Fall back to the solution ID only where two exercises would otherwise read the same.
+  const labelOf = (x: Prompt) =>
+    exerciseLabel(x) +
+    (labelCounts.get(exerciseLabel(x))! > 1 ? ` · ${x.solution_id}` : "");
+  const shownActions = p
+    ? p.actions.filter((a) => !(a === "fold" && p.actions.includes("check")))
+    : [];
   const eligible = prompts.filter(
     (x) =>
       (!street || x.street === street) &&
@@ -193,23 +211,27 @@ export function TrainingCenter() {
         <p>Practice a decision against an exact solver record.</p>
       </header>
       {error && <p role="alert">{error}</p>}
-      <section aria-label="Practice statistics" className="training-stats">
-        {Object.entries({
-          Sessions: sessions.size,
-          Decisions: archive.attempts.length,
-          Graded: graded,
-          Ungraded: archive.attempts.length - graded,
-          "GTO loss / decision": report.GTO?.average_bb?.toFixed(4),
-          "Model loss / decision": report.Model?.average_bb?.toFixed(4),
-        }).map(([label, v]) => (
-          <div className="study-card" key={label}>
-            <small>{label}</small>
-            <h2>
-              {v ?? "—"} {label.includes("loss") && v !== undefined ? "BB" : ""}
-            </h2>
-          </div>
-        ))}
-      </section>
+      {archive.attempts.length ? (
+        <section aria-label="Practice statistics" className="training-stats">
+          {Object.entries({
+            Sessions: sessions.size,
+            Decisions: archive.attempts.length,
+            Graded: graded,
+            Ungraded: archive.attempts.length - graded,
+            "Avg GTO loss / decision": formatBB(report.GTO?.average_bb),
+            "Avg model loss / decision": formatBB(report.Model?.average_bb),
+          }).map(([label, v]) => (
+            <div className="study-card" key={label}>
+              <small>{label}</small>
+              <h2>{v}</h2>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <p className="training-empty">
+          No decisions yet. Pick an action below to start tracking your EV loss.
+        </p>
+      )}
       <fieldset disabled={busy || archiveLocked} className="study-card">
         <legend>Decision practice</legend>
         <div className="training-controls">
@@ -241,7 +263,7 @@ export function TrainingCenter() {
             >
               {["", "turn", "river"].map((x) => (
                 <option key={x} value={x}>
-                  {x || "All streets"}
+                  {x ? capitalize(x) : "All streets"}
                 </option>
               ))}
             </select>
@@ -287,7 +309,7 @@ export function TrainingCenter() {
             <option value="">Select an exercise</option>
             {pool.map((x) => (
               <option key={spot(x)} value={spot(x)}>
-                {x.solution_id} · {x.position} · {x.combo}
+                {labelOf(x)}
               </option>
             ))}
           </select>
@@ -297,103 +319,176 @@ export function TrainingCenter() {
         </button>
         {p && (
           <>
-            <h2>
-              {p.position} · {p.combo} on {p.board.join(" ")}
+            <div className="training-spot">
+              <div>
+                <small>Your hand</small>
+                <div className="training-cards">
+                  {(p.combo.match(/../g) ?? []).map((c) => (
+                    <Card key={c} value={c} />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <small>Board</small>
+                <div className="training-cards">
+                  {p.board.map((c) => (
+                    <Card key={c} value={c} />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <h2 className="training-situation">
+              {capitalize(p.street)} · You&apos;re on the {p.position} vs{" "}
+              {p.opponent_position} · {facing(p)}
             </h2>
-            <p>
-              {p.street} · Pot {p.pot} chips · Big blind {p.blind}
+            <p className="training-meta">
+              Pot {p.pot.toLocaleString("en-US")} ({formatBB(p.pot / p.blind)}){" "}
+              · Effective stack {p.effective_stack.toLocaleString("en-US")} (
+              {formatBB(p.effective_stack / p.blind)}) ·
+              Blinds {p.blind / 2}/{p.blind}
             </p>
+            <ol className="training-history" aria-label="Betting so far">
+              {historyByStreet(p.history).map((s) => (
+                <li key={s.street}>
+                  <b>{capitalize(s.street)}:</b> {s.actions.join(", ")}
+                </li>
+              ))}
+            </ol>
             <details>
-              <summary>Public betting history and assumptions</summary>
-              <p>{p.history.join(" → ")}</p>
-              <p>{p.assumptions.join(" ")}</p>
+              <summary>Solver assumptions</summary>
+              {p.assumptions.map((a) => (
+                <p key={a}>{a}</p>
+              ))}
             </details>
-            {review ? (
-              <button
-                disabled={!!feedback}
-                onClick={() => void work(() => submit(review.action))}
-              >
-                Save reviewed action {review.action}
-              </button>
-            ) : (
-              p.actions
-                .filter(
-                  (a) =>
-                    !(profile && a === "fold" && p.actions.includes("check")),
-                )
-                .map((a) => (
+            <div className="training-actions">
+              {review ? (
+                <button
+                  disabled={!!feedback}
+                  onClick={() => void work(() => submit(review.action))}
+                >
+                  Save reviewed action: {actionLabel(review.action, p.pot)}
+                </button>
+              ) : (
+                shownActions.map((a) => (
                   <button
                     key={a}
                     disabled={!!feedback}
                     onClick={() => void work(() => submit(a))}
                   >
-                    {a}
+                    {actionLabel(a, p.pot)}
                   </button>
                 ))
-            )}
+              )}
+            </div>
             {feedback && (
-              <div aria-live="polite">
+              <div aria-live="polite" className="training-feedback">
                 <h3>
                   {feedback.feedback.status === "ungraded"
                     ? "Ungraded"
                     : feedback.feedback.loss === 0
-                      ? "Best or numerically equivalent"
-                      : "Measured EV loss"}
+                      ? "Best action"
+                      : "EV loss: " + formatBB(feedback.feedback.loss_bb)}
                 </h3>
-                <p>
-                  {feedback.feedback.reason} · Selected{" "}
-                  {feedback.submission.action} ·{" "}
-                  {feedback.feedback.loss?.toFixed(6) ?? "Unavailable"} chips
-                </p>
-                <p>
-                  Best actions:{" "}
-                  {feedback.feedback.best.join(", ") || "Unavailable"}
-                </p>
-                {Object.entries(feedback.feedback.action_ev ?? {}).map(
-                  ([a, v]) => (
-                    <p key={a}>
-                      {a} · {v.toFixed(6)} chips · equilibrium frequency{" "}
-                      {(
-                        (feedback.feedback.frequencies?.[a] ?? 0) * 100
-                      ).toFixed(2)}
-                      %{" "}
-                      {profile &&
-                        " · modeled response " +
-                          (
-                            (feedback.feedback.response?.[a] ?? 0) * 100
-                          ).toFixed(1) +
-                          "%"}
-                    </p>
-                  ),
+                {feedback.feedback.status === "ungraded" ? (
+                  <p>{feedback.feedback.reason}</p>
+                ) : (
+                  <p>
+                    You chose {actionLabel(feedback.submission.action, p.pot)}
+                    {feedback.feedback.loss === 0
+                      ? ", the highest-EV action."
+                      : ". Best: " +
+                        feedback.feedback.best
+                          .map((a) => actionLabel(a, p.pot))
+                          .join(" or ") +
+                        "."}
+                  </p>
+                )}
+                {feedback.feedback.action_ev && (
+                  <table className="training-ev">
+                    <thead>
+                      <tr>
+                        <th>Action</th>
+                        <th>EV</th>
+                        <th>Solver frequency</th>
+                        {profile && <th>Vs. model</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.entries(feedback.feedback.action_ev).map(
+                        ([a, v]) => {
+                          const freq = feedback.feedback.frequencies?.[a] ?? 0;
+                          return (
+                            <tr
+                              key={a}
+                              className={
+                                a === feedback.submission.action
+                                  ? "chosen"
+                                  : undefined
+                              }
+                            >
+                              <td>{actionLabel(a, p.pot)}</td>
+                              <td title={`${v} chips`}>
+                                {formatBB(v / p.blind)}
+                              </td>
+                              <td>
+                                <meter min={0} max={1} value={freq} />{" "}
+                                {(freq * 100).toFixed(1)}%
+                              </td>
+                              {profile && (
+                                <td>
+                                  {(
+                                    (feedback.feedback.response?.[a] ?? 0) * 100
+                                  ).toFixed(1)}
+                                  %
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        },
+                      )}
+                    </tbody>
+                  </table>
                 )}
                 {profile && (
                   <p>
-                    Hypothesis {policy?.name ?? profile} ({profile}). Opening
-                    rate and any row overrides apply only at their specified
-                    information sets. · Conditional response gain{" "}
-                    {feedback.feedback.model_gain?.toFixed(4) ?? "unavailable"}{" "}
-                    · Equilibrium cost{" "}
-                    {feedback.feedback.equilibrium_cost?.toFixed(4) ??
-                      "unavailable"}{" "}
-                    chips
+                    Against the {policy?.name ?? profile} model: gain from
+                    exploiting{" "}
+                    {formatBB(
+                      feedback.feedback.model_gain === null
+                        ? null
+                        : feedback.feedback.model_gain / p.blind,
+                    )}{" "}
+                    · cost if the opponent plays GTO instead{" "}
+                    {formatBB(
+                      feedback.feedback.equilibrium_cost === null
+                        ? null
+                        : feedback.feedback.equilibrium_cost / p.blind,
+                    )}
                   </p>
                 )}
-                {profile && (
-                  <details>
-                    <summary>Fixed opponent policy</summary>
-                    <pre>
-                      {JSON.stringify(feedback.submission.hypothesis, null, 2)}
-                    </pre>
-                    <p>
-                      All unspecified rows inherit the Task 009 reference. Model
-                      gain and equilibrium cost compare policies at this
-                      combination.
-                    </p>
-                  </details>
-                )}
-                <p>
-                  {p.solver} · {p.accuracy}
-                </p>
+                <details>
+                  <summary>How this was graded</summary>
+                  <p>
+                    {feedback.feedback.reason}. EV is the acting player&apos;s
+                    expected value for each action in this solver tree; EV loss
+                    is the gap to the best action.
+                  </p>
+                  {profile && (
+                    <>
+                      <p>
+                        The opponent model&apos;s opening rate and any row
+                        overrides apply only at the spots they name; everything
+                        else follows the solver&apos;s baseline equilibrium.
+                      </p>
+                      <pre>
+                        {JSON.stringify(feedback.submission.hypothesis, null, 2)}
+                      </pre>
+                    </>
+                  )}
+                  <p>
+                    {p.solver} · {p.accuracy}
+                  </p>
+                </details>
                 <button onClick={() => pick(selected)}>Retry exercise</button>{" "}
                 <Link
                   href={
@@ -434,9 +529,12 @@ export function TrainingCenter() {
           .map((a) => (
             <details key={a.id}>
               <summary>
-                {a.time.slice(0, 19)} · {a.position} {a.submission.combo} ·{" "}
-                {a.submission.action} ·{" "}
-                {a.feedback.loss_bb?.toFixed(4) ?? "Ungraded"} BB
+                {new Date(a.time).toLocaleString()} · {a.position}{" "}
+                {cardText(a.submission.combo).replace(" ", "")} ·{" "}
+                {actionLabel(a.submission.action)} ·{" "}
+                {a.feedback.loss_bb === null
+                  ? "Ungraded"
+                  : "EV loss " + formatBB(a.feedback.loss_bb)}
               </summary>
               <p>
                 {a.origin} · {a.retry ? "Retry" : "First attempt"} ·{" "}
@@ -463,8 +561,9 @@ export function TrainingCenter() {
             <h3>Practice recommendation</h3>
             <p>
               Largest measured loss for this benchmark:{" "}
-              {misses[0].submission.solution_id}, {misses[0].submission.combo} (
-              {misses[0].feedback.loss_bb?.toFixed(4)} BB).
+              {misses[0].submission.solution_id},{" "}
+              {cardText(misses[0].submission.combo).replace(" ", "")} (
+              {formatBB(misses[0].feedback.loss_bb)}).
             </p>
             <button
               onClick={() => {
@@ -500,7 +599,7 @@ export function TrainingCenter() {
                     <p key={key}>
                       {key.split("session ")[1].slice(0, 8)}{" "}
                       <meter min={0} max={peak} value={v.average_bb!} />{" "}
-                      {v.average_bb!.toFixed(4)} BB
+                      {formatBB(v.average_bb)}
                     </p>
                   ))
                 ) : (
@@ -524,8 +623,7 @@ export function TrainingCenter() {
           {Object.entries(report).map(([key, m]) => (
             <p key={key}>
               {key} · {m.graded}/{m.count} graded · mean{" "}
-              {m.average_bb?.toFixed(4) ?? "unavailable"} BB · total{" "}
-              {m.total_bb?.toFixed(4) ?? "unavailable"} BB
+              {formatBB(m.average_bb)} · total {formatBB(m.total_bb)}
             </p>
           ))}
         </details>
