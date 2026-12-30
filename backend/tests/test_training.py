@@ -25,6 +25,9 @@ def test_training_catalog_submission_and_private_report():
     assert len({p["solution_id"] for p in prompts}) == 37
     p = next(p for p in prompts if p["solution_id"] == "ts-root-v1" and p["combo"] == "KhQh")
     assert len(p["board"]) == 4 and "action_ev" not in p
+    assert p["position"] == "BB" and p["opponent_position"] == "BTN"
+    assert p["effective_stack"] > 0
+    assert {"street", "position", "action", "amount"} <= set(p["history"][0])
     req = {k: p[k] for k in ("solution_id", "scenario_id", "version", "combo")}
     req.update(action="bet@275", hypothesis={"name": "tag", "profile": "tag"})
 
